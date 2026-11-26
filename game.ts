@@ -168,9 +168,14 @@ export class BlackHoleMatch {
       if (card) {
         const receiver = match.players.find(({ userId }) => userId === choice.receiver)!;
         return this.propose(match, player, '交出一张手牌', () => {
-          receiver.hand.push(take(player, card.id));
-          match.choice = undefined;
-          this.log(match, `${player.name} 给了 ${receiver.name} 一张牌。`);
+          if (player.hand.includes(card)) {
+            receiver.hand.push(take(player, card.id));
+            match.choice = undefined;
+            this.log(match, `${player.name} 给了 ${receiver.name} 一张牌。`);
+          } else if (!player.hand.length) {
+            match.choice = undefined;
+            this.log(match, `${player.name} 没有可交出的牌。`);
+          }
         });
       }
     } else if (player === current) {
@@ -230,13 +235,11 @@ export class BlackHoleMatch {
         case 'cat': case 'hole': case 'defuse': case 'nope':
           return [];
         case 'target':
-          return [{ cardId: card.id, targetIds: others.map(({ userId }) => userId) }];
+          return [{ cardId: card.id, targetIds: match.players.filter(({ alive }) => alive).map(({ userId }) => userId) }];
         case 'favor': {
           const targetIds = others.filter(({ hand }) => hand.length > 0).map(({ userId }) => userId);
           return targetIds.length ? [{ cardId: card.id, targetIds }] : [];
         }
-        case 'bottom':
-          return match.attacks === 0 ? [{ cardId: card.id }] : [];
         default:
           return [{ cardId: card.id }];
       }
@@ -260,9 +263,12 @@ export class BlackHoleMatch {
           match.attacks++;
           match.attackTarget = action.targetId ?? null;
           break;
-        case 'favor':
-          match.choice = { type: 'give', giver: action.targetId!, receiver: player.userId };
+        case 'favor': {
+          const giver = match.players.find(({ userId }) => userId === action.targetId)!;
+          if (giver.hand.length) match.choice = { type: 'give', giver: giver.userId, receiver: player.userId };
+          else this.log(match, `${giver.name} 没有可交出的牌。`);
           break;
+        }
         case 'skip':
           this.finishTurn(match);
           break;
@@ -356,7 +362,14 @@ export class BlackHoleMatch {
     clearTimeout(response.timer);
     match.response = undefined;
     if (!response.vetoed) response.apply();
-    else this.log(match, '行动被否决。');
+    else {
+      this.log(match, '行动被否决。');
+      const choice = match.choice;
+      if (choice?.type === 'give') {
+        const giver = match.players.find(({ userId }) => userId === choice.giver);
+        if (!giver?.hand.length) match.choice = undefined;
+      }
+    }
     this.update(match);
   }
 
@@ -388,7 +401,7 @@ export class BlackHoleMatch {
       match.status = 'finished';
       match.winners = [survivors[0]!.userId];
     } else {
-      match.remaining = 1;
+      if (!match.attacks) match.remaining = 1;
       this.finishTurn(match);
     }
   }
