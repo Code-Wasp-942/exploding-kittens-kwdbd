@@ -374,7 +374,7 @@ export class BlackHoleMatch {
   }
 
   private draw(match: Match, player: Player, bottom: boolean): void {
-    const card = (bottom ? match.deck.pop() : match.deck.shift()) ?? match.newCard('cat');
+    const card: DeckCard = (bottom ? match.deck.pop() : match.deck.shift()) ?? match.newCard('cat');
     if (card.kind === 'cat') {
       this.log(match, `${player.name} 抽到了爆炸猫。`);
       if (player.hand.some(({ kind }) => kind === 'defuse')) match.choice = { type: 'defuse', card };
