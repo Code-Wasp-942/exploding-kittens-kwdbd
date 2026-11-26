@@ -8,7 +8,6 @@ const targetId = z.string().min(1);
 const cardKind = z.custom<CardKind>((value) => typeof value === 'string' && Object.hasOwn(CARD_NAMES, value));
 const position = z.number().int().nonnegative();
 const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('direction'), direction: z.union([z.literal(1), z.literal(-1)]) }),
   z.object({ type: z.literal('draw') }),
   z.object({ type: z.literal('finish-attack') }),
   z.object({ type: z.literal('play'), cardId: id, targetId: targetId.optional() }),
@@ -26,9 +25,7 @@ const actionSchema = z.discriminatedUnion('type', [
 ]);
 
 type Action = z.infer<typeof actionSchema>;
-type Proposal = Extract<Action, { type: 'direction' | 'draw' | 'finish-attack' | 'play' | 'combo' | 'give' | 'insert-hole' }>;
 type Choice =
-  | { type: 'direction' }
   | { type: 'give'; giver: string; receiver: string }
   | { type: 'insert-hole' | 'defuse'; card: Card };
 
@@ -107,7 +104,6 @@ export class BlackHoleMatch {
         match.ready.add(player.userId);
         if (match.ready.size === match.players.length) {
           match.status = 'playing';
-          match.choice = { type: 'direction' };
           this.send({ v: 1, t: 'match.started', matchId: match.id });
           this.update(match);
         }
@@ -131,13 +127,15 @@ export class BlackHoleMatch {
       this.send({ v: 1, t: 'error', matchId: id, code: 'E_PLAYERS', message: '需要 2–5 位玩家。' });
       return;
     }
+    const direction = this.random() < 0.5 ? 1 : -1;
+    const turn = Math.floor(this.random() * seats.length);
     const { hands, deck, newCard } = deal(seats.length, this.random);
     const players = [...seats].sort((a, b) => a.seat - b.seat).map((seat, index) => ({
       ...seat, hand: hands[index]!, alive: true, peek: [],
     }));
     this.match = {
       id, seq: 0, status: 'waiting', players, deck, newCard, discard: [], ready: new Set(),
-      turn: 0, direction: 1, remaining: 1, attacks: 0, attackTarget: null, collar: null, log: [], winners: [],
+      turn, direction, remaining: 1, attacks: 0, attackTarget: null, collar: null, log: [], winners: [],
     };
     this.update(this.match);
   }
@@ -201,13 +199,6 @@ export class BlackHoleMatch {
           this.log(match, `${player.name} 把黑洞正面插回牌库。`);
           this.finishTurn(match);
         });
-      } else if (choice?.type === 'direction' && action.type === 'direction') {
-        const direction = action.direction === 1 ? '正序' : '倒序';
-        return this.propose(match, player, `选择座位${direction}`, () => {
-          match.direction = action.direction;
-          match.choice = undefined;
-          this.log(match, `游戏按座位${direction}进行。`);
-        });
       } else if (!choice && this.takeTurn(match, player, action)) {
         return;
       }
@@ -247,7 +238,7 @@ export class BlackHoleMatch {
     });
   }
 
-  private play(match: Match, player: Player, action: Extract<Proposal, { type: 'play' }>): boolean {
+  private play(match: Match, player: Player, action: Extract<Action, { type: 'play' }>): boolean {
     const option = this.playOptions(match, player).find(({ cardId }) => cardId === action.cardId);
     if (!option || (option.targetIds ? !action.targetId || !option.targetIds.includes(action.targetId) : action.targetId !== undefined)) return false;
     const card = take(player, action.cardId);
@@ -287,7 +278,7 @@ export class BlackHoleMatch {
     return true;
   }
 
-  private combo(match: Match, player: Player, action: Extract<Proposal, { type: 'combo' }>): boolean {
+  private combo(match: Match, player: Player, action: Extract<Action, { type: 'combo' }>): boolean {
     const count = action.cardIds.length;
     if (new Set(action.cardIds).size !== count) return false;
     const cards = action.cardIds.map((cardId) => player.hand.find((card) => card.id === cardId));
@@ -462,7 +453,6 @@ export class BlackHoleMatch {
     }
     if (match.players[match.turn] !== player) return {};
     switch (match.choice?.type) {
-      case 'direction': return { direction: true };
       case 'defuse': return { defuse: true };
       case 'insert-hole': return { insertHole: true };
       default:
@@ -481,10 +471,11 @@ export class BlackHoleMatch {
     const { choice, response } = match;
     const view = {
       schema: 'black-hole-table-v1',
+      matchId: match.id,
       cardNames: CARD_NAMES,
       status: match.status,
       turn: match.status === 'playing' ? current.userId : null,
-      direction: match.status === 'waiting' || choice?.type === 'direction' ? null : match.direction,
+      direction: match.status === 'waiting' ? null : match.direction,
       remaining: match.remaining,
       attacks: match.attacks,
       attackTarget: match.attackTarget,
