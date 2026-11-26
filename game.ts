@@ -202,10 +202,11 @@ export class BlackHoleMatch {
           this.finishTurn(match);
         });
       } else if (choice?.type === 'direction' && action.type === 'direction') {
-        return this.propose(match, player, '选择游戏方向', () => {
+        const direction = action.direction === 1 ? '正序' : '倒序';
+        return this.propose(match, player, `选择座位${direction}`, () => {
           match.direction = action.direction;
           match.choice = undefined;
-          this.log(match, `游戏按座位${action.direction === 1 ? '正序' : '倒序'}进行。`);
+          this.log(match, `游戏按座位${direction}进行。`);
         });
       } else if (!choice && this.takeTurn(match, player, action)) {
         return;
@@ -250,8 +251,10 @@ export class BlackHoleMatch {
     const option = this.playOptions(match, player).find(({ cardId }) => cardId === action.cardId);
     if (!option || (option.targetIds ? !action.targetId || !option.targetIds.includes(action.targetId) : action.targetId !== undefined)) return false;
     const card = take(player, action.cardId);
+    const target = match.players.find(({ userId }) => userId === action.targetId);
+    const title = `打出「${CARD_NAMES[card.kind]}」${target ? `，目标是 ${target.name}` : ''}`;
     match.discard.push(card);
-    this.propose(match, player, `打出「${CARD_NAMES[card.kind]}」`, () => {
+    this.propose(match, player, title, () => {
       switch (card.kind) {
         case 'oracle': case 'future':
           player.peek = match.deck.slice(0, 3).map(({ kind }) => kind);
@@ -264,7 +267,7 @@ export class BlackHoleMatch {
           match.attackTarget = action.targetId ?? null;
           break;
         case 'favor': {
-          const giver = match.players.find(({ userId }) => userId === action.targetId)!;
+          const giver = target!;
           if (giver.hand.length) match.choice = { type: 'give', giver: giver.userId, receiver: player.userId };
           else this.log(match, `${giver.name} 没有可交出的牌。`);
           break;
@@ -292,9 +295,12 @@ export class BlackHoleMatch {
     const kinds = new Set(cards.map((card) => card!.kind));
 
     let apply: () => void;
+    let title: string;
     if ((count === 2 || count === 3) && kinds.size === 1) {
       const target = match.players.find((seat) => seat.userId === action.targetId && seat !== player && seat.alive);
       if (!target?.hand.length || (count === 3 && !action.wanted)) return false;
+      title = count === 2 ? `打出两张同名牌，目标是 ${target.name}`
+        : `打出三张同名牌，向 ${target.name} 索要「${CARD_NAMES[action.wanted!]}」`;
       apply = () => {
         const card = count === 2 ? target.hand[Math.floor(this.random() * target.hand.length)]
           : target.hand.find(({ kind }) => kind === action.wanted);
@@ -302,9 +308,11 @@ export class BlackHoleMatch {
         this.log(match, card ? `${player.name} 从 ${target.name} 得到一张牌。` : `${target.name} 没有被点名的牌。`);
       };
     } else if (count === 5 && kinds.size === 5) {
-      if (!match.discard.some(({ id: cardId }) => cardId === action.discardId)) return false;
+      const card = match.discard.find(({ id: cardId }) => cardId === action.discardId);
+      if (!card) return false;
+      title = `打出五张异名牌，选择拿回「${CARD_NAMES[card.kind]}」`;
       apply = () => {
-        const index = match.discard.findIndex(({ id: cardId }) => cardId === action.discardId);
+        const index = match.discard.indexOf(card);
         player.hand.push(match.discard.splice(index, 1)[0]!);
         this.log(match, `${player.name} 从弃牌堆拿回一张牌。`);
       };
@@ -312,8 +320,7 @@ export class BlackHoleMatch {
       return false;
     }
     match.discard.push(...action.cardIds.map((cardId) => take(player, cardId)));
-    const called = count === 3 ? `，向对手索要「${CARD_NAMES[action.wanted!]}」` : '';
-    this.propose(match, player, `打出 ${count} 张组合牌${called}`, apply);
+    this.propose(match, player, title, apply);
     return true;
   }
 
