@@ -2,7 +2,7 @@
 
 面向笨蛋桌游站的 2–5 人抽牌生存游戏。规则引擎和逐玩家视图在 `game.ts`，牌库在 `cards.ts`，WebSocket worker 在 `worker.ts`。浏览器模块从 `web/exploding-kittens.js` 生成到平台的 `web/games/`。
 
-在平台检出目录的 `src/games/exploding-kittens` 使用本仓库。运行平台的 `npm run build` 和 `npm test`，规则页在平台的 `web/rules/exploding-kittens.html`。
+在平台检出目录的 `src/games/exploding-kittens-kwdbd` 使用本仓库。运行平台的 `npm run build` 和 `npm test`，规则页在平台的 `web/rules/exploding-kittens.html`。
 
 ## 开局与边界规则
 
