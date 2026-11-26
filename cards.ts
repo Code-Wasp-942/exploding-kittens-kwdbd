@@ -1,5 +1,5 @@
 export const CARD_NAMES = {
-  cat: '爆炸猫',
+  cat: '炸弹猫',
   hole: '黑洞',
   defuse: '拆除',
   oracle: '先知',

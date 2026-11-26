@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { GameToPlatform, PlatformToGame, Seat } from '../../protocol/protocol.js';
 import { CARD_NAMES, deal, shuffle, type Card, type CardKind, type DeckCard } from './cards.js';
-import { BLACK_HOLE_GAME } from './metadata.js';
+import { EXPLODING_KITTENS_GAME } from './metadata.js';
 
 const id = z.number().int().positive();
 const targetId = z.string().min(1);
@@ -75,7 +75,7 @@ function take(player: Player, cardId: number): Card {
   return player.hand.splice(player.hand.findIndex((card) => card.id === cardId), 1)[0]!;
 }
 
-export class BlackHoleMatch {
+export class ExplodingKittensMatch {
   private match?: Match;
 
   constructor(
@@ -86,7 +86,7 @@ export class BlackHoleMatch {
 
   handle(message: PlatformToGame): void {
     if (message.t === 'match.create') {
-      if (!this.match && message.gameId === BLACK_HOLE_GAME.id) this.create(message.matchId, message.seats);
+      if (!this.match && message.gameId === EXPLODING_KITTENS_GAME.id) this.create(message.matchId, message.seats);
       return;
     }
     const match = this.match;
@@ -122,7 +122,7 @@ export class BlackHoleMatch {
   }
 
   private create(id: string, seats: Seat[]): void {
-    if (seats.length < BLACK_HOLE_GAME.minPlayers || seats.length > BLACK_HOLE_GAME.maxPlayers ||
+    if (seats.length < EXPLODING_KITTENS_GAME.minPlayers || seats.length > EXPLODING_KITTENS_GAME.maxPlayers ||
         new Set(seats.map(({ userId }) => userId)).size !== seats.length) {
       this.send({ v: 1, t: 'error', matchId: id, code: 'E_PLAYERS', message: '需要 2–5 位玩家。' });
       return;
@@ -188,7 +188,7 @@ export class BlackHoleMatch {
           match.discard.push(take(player, defuse.id));
           match.deck.splice(action.position, 0, choice.card);
           match.choice = undefined;
-          this.log(match, `${player.name} 拆除了爆炸猫。`);
+          this.log(match, `${player.name} 拆除了炸弹猫。`);
           this.finishTurn(match);
           return this.update(match);
         }
@@ -374,7 +374,7 @@ export class BlackHoleMatch {
   private draw(match: Match, player: Player, bottom: boolean): void {
     const card: DeckCard = (bottom ? match.deck.pop() : match.deck.shift()) ?? match.newCard('cat');
     if (card.kind === 'cat') {
-      this.log(match, `${player.name} 抽到了爆炸猫。`);
+      this.log(match, `${player.name} 抽到了炸弹猫。`);
       if (player.hand.some(({ kind }) => kind === 'defuse')) match.choice = { type: 'defuse', card };
       else this.eliminate(match, player, card);
     } else if (card.kind === 'hole') {
@@ -470,7 +470,7 @@ export class BlackHoleMatch {
     const current = match.players[match.turn]!;
     const { choice, response } = match;
     const view = {
-      schema: 'black-hole-table-v1',
+      schema: 'exploding-kittens-v1',
       matchId: match.id,
       cardNames: CARD_NAMES,
       status: match.status,

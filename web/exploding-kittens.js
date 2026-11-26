@@ -1,7 +1,7 @@
 const hints = {
   cat: '抽到时须拆除，否则出局',
   hole: '第一次抽到时正面插回，再次抽到时出局',
-  defuse: '抽到爆炸猫时使用',
+  defuse: '抽到炸弹猫时使用',
   oracle: '私下查看牌库顶三张',
   nope: '在响应窗口阻止动作或抵消上一次否决',
   attack: '本回合免抽，把额外回合交给下家',
@@ -204,7 +204,7 @@ function renderHand(container, view, onAction, draft) {
 
   const special = element('div', undefined, 'row');
   if (options.defuse) {
-    special.append(element('p', '抽到了爆炸猫。选择拆除牌，再点「卡牌技能」。'),
+    special.append(element('p', '抽到了炸弹猫。选择拆除牌，再点「卡牌技能」。'),
       button('放弃拆除并出局', () => submit({ type: 'explode' })));
   } else if (options.insertHole) {
     showFields(parameters, [['position', '选择黑洞插回位置', positions(view.deckCount)]],
@@ -230,7 +230,7 @@ function renderStatus(view, onAction) {
   if (view.response) renderResponse(status, view, onAction);
   else if (view.options.plays) status.appendChild(element('p', view.remaining > 1 ? `轮到你，还需 ${view.remaining} 回合。` : '轮到你。'));
   else if (view.choice && !view.options.defuse && !view.options.give && !view.options.insertHole) {
-    const labels = { give: '选择要交出的牌', defuse: '处理爆炸猫', 'insert-hole': '插回黑洞' };
+    const labels = { give: '选择要交出的牌', defuse: '处理炸弹猫', 'insert-hole': '插回黑洞' };
     status.appendChild(element('p', `等待玩家${labels[view.choice.type]}。`, 'muted'));
   }
   if (view.attacks) {
@@ -251,7 +251,7 @@ function renderStatus(view, onAction) {
 
 export function render(container, { view, onAction }) {
   container.replaceChildren();
-  if (view?.schema !== 'black-hole-table-v1') return;
+  if (view?.schema !== 'exploding-kittens-v1') return;
   const root = element('section', undefined, 'stack');
   container.appendChild(root);
   if (view.you) {
